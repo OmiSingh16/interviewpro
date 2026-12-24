@@ -78,17 +78,15 @@ export function PrepareClient({ interview, hasConsent }: Props) {
   }, []);
 
   async function start() {
-    setStarting(true);
-    setError(null);
-    try {
-      // Phase 3 mein yahan Vapi call start hoga
-      // Abhi placeholder — Phase 2 mein sirf navigation
-      router.push(`/interviews/${interview.id}/live`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start interview");
-      setStarting(false);
-    }
+  setStarting(true);
+  setError(null);
+  try {
+    router.push(`/interviews/${interview.id}/live`);
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Could not start interview");
+    setStarting(false);
   }
+}
 
   const canStart = micReady && consent && !starting;
 
