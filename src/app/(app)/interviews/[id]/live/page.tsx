@@ -21,21 +21,11 @@ async function LiveContent({ params }: { params: Promise<{ id: string }> }) {
 
   if (!interview) notFound();
 
-  const { data: session } = await supabase
-    .from("interview_sessions")
-    .select("id")
-    .eq("interview_id", id)
-    .in("status", ["created", "active"])
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .single();
-
-  if (!session) {
-    redirect(`/interviews/${id}/prepare`);
+  // Only ready, paused, or in_progress interviews can show live
+  if (!["ready", "paused", "in_progress"].includes(interview.status)) {
+    redirect(`/interviews/${id}`);
   }
 
-  // Session start endpoint se fresh token + variables lo
-  // (ya live-client khud call kare — abhi server-side se pass karenge)
   return (
     <LiveClient
       interview={{
@@ -46,7 +36,7 @@ async function LiveContent({ params }: { params: Promise<{ id: string }> }) {
         questionCount: interview.question_count,
       }}
       session={null}
-      existingSessionId={session.id}
+      existingSessionId={null}
     />
   );
 }

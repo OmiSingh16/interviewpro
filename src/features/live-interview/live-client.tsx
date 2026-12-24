@@ -28,6 +28,7 @@ export function LiveClient({ interview, session, existingSessionId }: Props) {
   const [currentQuestion, setCurrentQuestion] = useState<string>("");
   const [questionNumber, setQuestionNumber] = useState(1);
   const [showEndDialog, setShowEndDialog] = useState(false);
+  const [createdSessionId, setCreatedSessionId] = useState<string | null>(existingSessionId);
   const startedRef = useRef(false);
 
   const { status, error, transcript, muted, start, end, toggleMute, sendUserMessage } =
@@ -37,33 +38,34 @@ export function LiveClient({ interview, session, existingSessionId }: Props) {
       },
     });
 
-  // Start Vapi call once
-useEffect(() => {
-  if (session || startedRef.current) return;
-  startedRef.current = true;
+  // Start Vapi call once — create session, get token + variables
+  useEffect(() => {
+    if (session || startedRef.current) return;
+    startedRef.current = true;
 
-  async function init() {
-    try {
-      const res = await fetch(`/api/interviews/${interview.id}/sessions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ consent: true }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error?.message || "Could not start session");
+    async function init() {
+      try {
+        const res = await fetch(`/api/interviews/${interview.id}/sessions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ consent: true }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error?.message || "Could not start session");
+        }
+        setCreatedSessionId(data.sessionId);
+        await start({
+          token: data.token,
+          assistantId: data.assistantId,
+          variables: data.variables,
+        });
+      } catch (err) {
+        console.error(err);
       }
-      await start({
-        token: data.token,
-        assistantId: data.assistantId,
-        variables: data.variables,
-      });
-    } catch (err) {
-      console.error(err);
     }
-  }
-  init();
-}, [session, interview.id, start]);
+    init();
+  }, [session, interview.id, start]);
 
   // Timer
   useEffect(() => {
@@ -96,8 +98,8 @@ useEffect(() => {
   const isActive = ["listening", "speaking", "muted"].includes(status);
 
   async function handlePause() {
-    if (existingSessionId) {
-      await fetch(`/api/sessions/${existingSessionId}/end`, {
+    if (createdSessionId) {
+      await fetch(`/api/sessions/${createdSessionId}/end`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ intent: "pause" }),
@@ -107,8 +109,8 @@ useEffect(() => {
   }
 
   async function handleEnd() {
-    if (existingSessionId) {
-      await fetch(`/api/sessions/${existingSessionId}/end`, {
+    if (createdSessionId) {
+      await fetch(`/api/sessions/${createdSessionId}/end`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ intent: "finish" }),
@@ -142,6 +144,7 @@ useEffect(() => {
         </div>
 
         <p className="text-sm text-muted-foreground">
+          {status === "idle" && "Starting..."}
           {status === "connecting" && "Connecting..."}
           {status === "listening" && "Listening"}
           {status === "speaking" && "Speaking"}
