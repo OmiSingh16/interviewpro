@@ -29,7 +29,8 @@ export function LiveClient({ interview, session, existingSessionId }: Props) {
   const [questionNumber, setQuestionNumber] = useState(1);
   const [showEndDialog, setShowEndDialog] = useState(false);
   const [createdSessionId, setCreatedSessionId] = useState<string | null>(existingSessionId);
-  const startedRef = useRef(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const initRef = useRef(false);
 
   const { status, error, transcript, muted, start, end, toggleMute, sendUserMessage } =
     useVapiCall({
@@ -40,8 +41,8 @@ export function LiveClient({ interview, session, existingSessionId }: Props) {
 
   // Start Vapi call once — create session, get token + variables
   useEffect(() => {
-    if (session || startedRef.current) return;
-    startedRef.current = true;
+    if (session || initRef.current) return;
+    initRef.current = true;
 
     async function init() {
       try {
@@ -52,6 +53,10 @@ export function LiveClient({ interview, session, existingSessionId }: Props) {
         });
         const data = await res.json();
         if (!res.ok) {
+          if (data.error?.code === "SESSION_ACTIVE") {
+            setSessionError("A session is already active. Please wait or reload the page.");
+            return;
+          }
           throw new Error(data.error?.message || "Could not start session");
         }
         setCreatedSessionId(data.sessionId);
@@ -62,6 +67,7 @@ export function LiveClient({ interview, session, existingSessionId }: Props) {
         });
       } catch (err) {
         console.error(err);
+        setSessionError(err instanceof Error ? err.message : "Could not start session");
       }
     }
     init();
@@ -178,9 +184,9 @@ export function LiveClient({ interview, session, existingSessionId }: Props) {
           )}
         </div>
 
-        {error && (
+        {(error || sessionError) && (
           <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
+            {error || sessionError}
           </p>
         )}
       </main>
